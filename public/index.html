@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GSX Admin Panel</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#0a0c0f;color:#e2e8f0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#login{position:fixed;inset:0;background:#0a0c0f;display:flex;align-items:center;justify-content:center;z-index:100}
+.login-box{background:#111418;border:1px solid #1e2329;border-radius:12px;padding:2rem;width:320px;text-align:center}
+.login-box h1{color:#f59e0b;margin-bottom:1rem;font-size:1.4rem}
+.login-box input{width:100%;padding:.6rem;background:#0a0c0f;border:1px solid #1e2329;color:#e2e8f0;border-radius:6px;margin-bottom:.8rem;font-size:.9rem}
+.login-box button{width:100%;padding:.6rem;background:#f59e0b;border:none;border-radius:6px;font-weight:700;cursor:pointer;color:#000}
+#app{display:none;flex:1;flex-direction:column;overflow:hidden}
+header{background:#111418;border-bottom:1px solid #1e2329;padding:.5rem 1rem;display:flex;align-items:center;gap:1rem;flex-shrink:0}
+header h1{color:#f59e0b;font-size:1rem;font-weight:700}
+.stat{font-size:.75rem;color:#94a3b8}.stat b{color:#f59e0b}
+.dot{width:8px;height:8px;border-radius:50%;background:#ef4444;margin-left:auto}
+.dot.live{background:#22c55e}
+.layout{display:flex;flex:1;overflow:hidden}
+aside{width:220px;background:#111418;border-right:1px solid #1e2329;display:flex;flex-direction:column;overflow:hidden}
+aside h3{font-size:.7rem;text-transform:uppercase;color:#64748b;padding:.75rem 1rem .4rem;letter-spacing:.08em}
+#playerList{overflow-y:auto;flex:1}
+.player{padding:.5rem 1rem;cursor:pointer;border-bottom:1px solid #1e2329;font-size:.82rem}
+.player:hover{background:#1e2329}
+.player.sel{background:rgba(245,158,11,.1);border-left:2px solid #f59e0b}
+.player .pname{font-weight:600}
+.player .php{font-size:.7rem;color:#64748b}
+.hp-bar{height:3px;background:#1e2329;border-radius:2px;margin-top:3px}
+.hp-fill{height:100%;border-radius:2px;background:#22c55e;transition:width .3s}
+main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#mapWrap{flex:1;display:flex;align-items:center;justify-content:center;padding:1rem;overflow:hidden}
+canvas{border:1px solid #1e2329;border-radius:8px;max-width:100%;max-height:100%}
+#actions{background:#111418;border-top:1px solid #1e2329;padding:.75rem 1rem;flex-shrink:0}
+#actions h3{font-size:.75rem;color:#64748b;margin-bottom:.5rem}
+#actionContent{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.btn{padding:.35rem .75rem;border:none;border-radius:5px;cursor:pointer;font-size:.8rem;font-weight:600}
+.btn-red{background:#ef4444;color:#fff}.btn-orange{background:#f97316;color:#fff}
+.btn-blue{background:#3b82f6;color:#fff}.btn-green{background:#22c55e;color:#000}
+.btn-gray{background:#374151;color:#e2e8f0}
+#giveInput,#sayInput{background:#0a0c0f;border:1px solid #1e2329;color:#e2e8f0;border-radius:5px;padding:.3rem .6rem;font-size:.8rem;width:140px}
+#actionInfo{font-size:.82rem;color:#94a3b8}
+aside.right{width:0;border-left:1px solid #1e2329;border-right:none}
+#chat{height:120px;background:#111418;border-top:1px solid #1e2329;overflow-y:auto;padding:.5rem 1rem;flex-shrink:0}
+.chat-msg{font-size:.76rem;margin-bottom:.2rem;color:#94a3b8}
+.chat-msg b{color:#f59e0b}
+#cmdBar{display:flex;gap:.5rem;padding:.5rem 1rem;background:#111418;border-top:1px solid #1e2329;flex-shrink:0}
+#cmdInput{flex:1;background:#0a0c0f;border:1px solid #1e2329;color:#e2e8f0;border-radius:5px;padding:.35rem .6rem;font-size:.82rem}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="login-box">
+    <h1>⚔ GSX Admin Panel</h1>
+    <input type="password" id="pwInput" placeholder="Admin password…">
+    <button onclick="doLogin()">Enter</button>
+    <div id="loginErr" style="color:#ef4444;font-size:.75rem;margin-top:.5rem"></div>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <h1>⚔ GSX Admin Panel</h1>
+    <span class="stat">Server: <b id="sName">—</b></span>
+    <span class="stat">Players: <b id="sPlayers">—</b></span>
+    <span class="stat">FPS: <b id="sFps">—</b></span>
+    <span class="stat">Entities: <b id="sEnts">—</b></span>
+    <span class="stat">Uptime: <b id="sUp">—</b></span>
+    <select id="srvSel" style="margin-left:.5rem;background:#0a0c0f;border:1px solid #1e2329;color:#e2e8f0;border-radius:5px;padding:.2rem .4rem;font-size:.75rem"></select>
+    <div class="dot" id="dot"></div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <h3>Online Players</h3>
+      <div id="playerList"></div>
+    </aside>
+
+    <main>
+      <div id="mapWrap"><canvas id="mc"></canvas></div>
+
+      <div id="actions">
+        <h3 id="selTitle">Select a player to view actions</h3>
+        <div id="actionContent"></div>
+      </div>
+
+      <div id="chat"></div>
+
+      <div id="cmdBar">
+        <input id="cmdInput" placeholder="Raw RCON command…">
+        <button class="btn btn-gray" onclick="sendRaw()">Send</button>
+        <button class="btn btn-blue" onclick="adminSay()">Say</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+let adminKey = '';
+let serverKey = 'default';
+let snap = null;
+let selPlayer = null;
+let evtSrc = null;
+
+// ── Login ──────────────────────────────────────────────────────────────────
+function doLogin() {
+  const pw = document.getElementById('pwInput').value;
+  fetch('/rcon/status', { headers: { 'x-admin-key': pw } })
+    .then(r => {
+      if (r.ok) { adminKey = pw; showApp(); }
+      else document.getElementById('loginErr').textContent = 'Wrong password.';
+    })
+    .catch(() => {
+      // If no admin key set server-side, just proceed
+      adminKey = pw; showApp();
+    });
+}
+document.getElementById('pwInput').addEventListener('keydown', e => { if (e.key==='Enter') doLogin(); });
+
+function showApp() {
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  loadServers();
+  connect();
+}
+
+// ── Server list ────────────────────────────────────────────────────────────
+async function loadServers() {
+  try {
+    const list = await fetch('/servers').then(r => r.json());
+    const sel = document.getElementById('srvSel');
+    sel.innerHTML = list.map(s => `<option value="${s.key}">${s.serverName}</option>`).join('');
+    if (list.length) { serverKey = list[0].key; connect(); }
+  } catch(_) {}
+}
+document.getElementById('srvSel').addEventListener('change', e => { serverKey = e.target.value; connect(); });
+
+// ── SSE ────────────────────────────────────────────────────────────────────
+function connect() {
+  if (evtSrc) evtSrc.close();
+  document.getElementById('dot').classList.remove('live');
+  evtSrc = new EventSource(`/stream?key=${serverKey}`);
+  evtSrc.onopen = () => document.getElementById('dot').classList.add('live');
+  evtSrc.onerror = () => { document.getElementById('dot').classList.remove('live'); setTimeout(connect, 4000); };
+  evtSrc.onmessage = e => { try { snap = JSON.parse(e.data); render(); } catch(_){} };
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────
+function fmt(s) { const h=Math.floor(s/3600),m=Math.floor((s%3600)/60); return `${h}h ${m}m`; }
+
+function render() {
+  if (!snap) return;
+  document.getElementById('sName').textContent    = snap.serverName || '—';
+  document.getElementById('sPlayers').textContent = `${snap.playerCount||0}/${snap.maxPlayers||0}`;
+  document.getElementById('sFps').textContent     = snap.fps || '—';
+  document.getElementById('sEnts').textContent    = snap.entityCount || '—';
+  document.getElementById('sUp').textContent      = snap.uptime ? fmt(snap.uptime) : '—';
+
+  renderPlayers(snap.players || []);
+  renderChat(snap.chat || []);
+  drawMap(snap);
+}
+
+function renderPlayers(players) {
+  const div = document.getElementById('playerList');
+  div.innerHTML = players.map(p => {
+    const hp = Math.round((p.health/p.maxHealth)*100);
+    const hpColor = hp>60?'#22c55e':hp>30?'#f59e0b':'#ef4444';
+    return `<div class="player${selPlayer===p.steamId?' sel':''}" onclick="selectPlayer('${p.steamId}')">
+      <div class="pname">${p.name}${p.isAdmin?' 👑':''}</div>
+      <div class="php">${p.health}/${p.maxHealth} HP · ping ${p.ping}ms</div>
+      <div class="hp-bar"><div class="hp-fill" style="width:${hp}%;background:${hpColor}"></div></div>
+    </div>`;
+  }).join('') || '<div style="padding:1rem;color:#64748b;font-size:.8rem">No players online</div>';
+}
+
+function renderChat(msgs) {
+  const div = document.getElementById('chat');
+  const wasBottom = div.scrollTop + div.clientHeight >= div.scrollHeight - 10;
+  div.innerHTML = msgs.map(m => {
+    const t = new Date(m.timestamp).toLocaleTimeString();
+    return `<div class="chat-msg"><span style="color:#64748b">[${t}]</span> <b>${m.name}</b>: ${m.message}</div>`;
+  }).join('');
+  if (wasBottom) div.scrollTop = div.scrollHeight;
+}
+
+function selectPlayer(steamId) {
+  selPlayer = steamId === selPlayer ? null : steamId;
+  if (!selPlayer) { document.getElementById('selTitle').textContent='Select a player'; document.getElementById('actionContent').innerHTML=''; return; }
+  const p = (snap?.players||[]).find(x=>x.steamId===selPlayer);
+  if (!p) return;
+  document.getElementById('selTitle').textContent = `Actions — ${p.name} (${p.steamId})`;
+  document.getElementById('actionContent').innerHTML = `
+    <button class="btn btn-blue" onclick="adminAction('teleport','${p.name}')">Teleport To</button>
+    <button class="btn btn-orange" onclick="adminAction('kick','${p.steamId}')">Kick</button>
+    <button class="btn btn-red" onclick="adminAction('ban1','${p.steamId}')">Ban 1d</button>
+    <button class="btn btn-red" onclick="adminAction('ban7','${p.steamId}')">Ban 7d</button>
+    <button class="btn btn-red" onclick="adminAction('banperm','${p.steamId}')">Ban Perm</button>
+    <input id="giveInput" placeholder="item name…">
+    <input id="giveAmt" type="number" value="1" style="width:55px;background:#0a0c0f;border:1px solid #1e2329;color:#e2e8f0;border-radius:5px;padding:.3rem .4rem;font-size:.8rem">
+    <button class="btn btn-green" onclick="giveItem('${p.name}')">Give</button>
+    <span class="stat" style="margin-left:.5rem">Pos: ${p.x}, ${p.y}, ${p.z}</span>
+  `;
+  renderPlayers(snap?.players||[]);
+}
+
+async function adminAction(action, target) {
+  const h = { 'Content-Type':'application/json', 'x-admin-key': adminKey };
+  let url, body;
+  if (action==='kick')     { url='/admin/kick';     body={steamId:target, reason:'Kicked by admin'}; }
+  if (action==='ban1')     { url='/admin/ban';      body={steamId:target, duration:'86400', reason:'Banned 1 day'}; }
+  if (action==='ban7')     { url='/admin/ban';      body={steamId:target, duration:'604800', reason:'Banned 7 days'}; }
+  if (action==='banperm')  { url='/admin/ban';      body={steamId:target, duration:'0', reason:'Permanently banned'}; }
+  if (action==='teleport') { url='/admin/teleport'; body={name:target}; }
+  if (!url) return;
+  const r = await fetch(url, { method:'POST', headers:h, body:JSON.stringify(body) }).then(x=>x.json());
+  alert(r.ok ? `Done: ${r.result||'OK'}` : `Error: ${r.error}`);
+}
+
+async function giveItem(name) {
+  const item = document.getElementById('giveInput')?.value;
+  const amt  = document.getElementById('giveAmt')?.value || 1;
+  if (!item) return;
+  const r = await fetch('/admin/give', { method:'POST',
+    headers:{'Content-Type':'application/json','x-admin-key':adminKey},
+    body: JSON.stringify({name, item, amount: parseInt(amt)})
+  }).then(x=>x.json());
+  alert(r.ok ? 'Item given!' : `Error: ${r.error}`);
+}
+
+async function sendRaw() {
+  const cmd = document.getElementById('cmdInput').value.trim();
+  if (!cmd) return;
+  const r = await fetch('/admin/rcon', { method:'POST',
+    headers:{'Content-Type':'application/json','x-admin-key':adminKey},
+    body: JSON.stringify({command:cmd})
+  }).then(x=>x.json());
+  alert(r.ok ? (r.result||'Sent') : `Error: ${r.error}`);
+}
+
+async function adminSay() {
+  const msg = prompt('Server message:');
+  if (!msg) return;
+  await fetch('/admin/say', { method:'POST',
+    headers:{'Content-Type':'application/json','x-admin-key':adminKey},
+    body: JSON.stringify({message:msg})
+  });
+}
+
+// ── Map ────────────────────────────────────────────────────────────────────
+function drawMap(data) {
+  const canvas = document.getElementById('mc');
+  const ctx    = canvas.getContext('2d');
+  const wrap   = canvas.parentElement;
+  const side   = Math.min(wrap.clientWidth - 32, wrap.clientHeight - 16, 600);
+  canvas.width = side; canvas.height = side;
+
+  const cells   = data.heatCells  || [];
+  const players = data.players    || [];
+  const tribes  = data.tribes     || [];
+  const cs      = data.cellSize   || 5;
+  const world   = data.worldSize  || 4000;
+  const half    = world / 2;
+  const scale   = side / world;
+  const cellPx  = Math.max(1, Math.ceil(cs * scale));
+
+  ctx.fillStyle = '#0d1117';
+  ctx.fillRect(0, 0, side, side);
+
+  const maxV = cells.reduce((m,c)=>Math.max(m,c.v),1);
+  cells.forEach(c => {
+    const t = Math.min(c.v/maxV, 1);
+    let r,g,b;
+    if      (t<.33) { r=0;   g=0;   b=Math.round(t/0.33*200); }
+    else if (t<.66) { r=0;   g=Math.round((t-.33)/.33*200); b=200; }
+    else            { r=Math.round((t-.66)/.34*255); g=255; b=0; }
+    const px = Math.round((c.x*cs+half)*scale);
+    const pz = Math.round((c.z*cs+half)*scale);
+    ctx.fillStyle = `rgba(${r},${g},${b},0.75)`;
+    ctx.fillRect(px, pz, cellPx, cellPx);
+  });
+
+  // Tribes
+  tribes.forEach(t => {
+    const px = (t.wx+half)*scale, pz = (t.wz+half)*scale;
+    ctx.beginPath(); ctx.arc(px,pz,6,0,Math.PI*2);
+    ctx.fillStyle='#f59e0b'; ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 9px system-ui';
+    ctx.textAlign='center'; ctx.fillText(t.name,px,pz-8);
+  });
+
+  // Players
+  players.forEach(p => {
+    const px = (p.x+half)*scale, pz = (p.z+half)*scale;
+    ctx.beginPath(); ctx.arc(px,pz, selPlayer===p.steamId?5:3, 0, Math.PI*2);
+    ctx.fillStyle = selPlayer===p.steamId ? '#f59e0b' : '#fff';
+    ctx.fill();
+    if (selPlayer===p.steamId) {
+      ctx.fillStyle='#f59e0b'; ctx.font='bold 9px system-ui';
+      ctx.textAlign='center'; ctx.fillText(p.name,px,pz-7);
+    }
+  });
+}
+
+window.addEventListener('resize', () => { if(snap) drawMap(snap); });
+setInterval(loadServers, 30000);
+</script>
+</body>
+</html>
